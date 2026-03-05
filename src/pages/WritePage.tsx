@@ -6,9 +6,6 @@ import { createPost, uploadImage } from '../lib/supabaseClient'
 import { compressImage } from '../lib/imageCompress'
 
 const categoryOptions: { code: CategoryCode; label: string }[] = [
-  { code: 'FIELD', label: '현장활동' },
-  { code: 'EQUIPMENT', label: '장비관리' },
-  { code: 'PREVENTION', label: '예방정보' },
   { code: 'LECTURE', label: '강의신청' },
   { code: 'NOTICE', label: '공지사항' },
   { code: 'BOARD', label: '자유게시판' },
@@ -40,7 +37,7 @@ export function WritePage() {
   const navigate = useNavigate()
   const fileRef = useRef<HTMLInputElement>(null)
   const [title, setTitle] = useState('')
-  const [category, setCategory] = useState<CategoryCode>('FIELD')
+  const [category, setCategory] = useState<CategoryCode>('LECTURE')
   const [summary, setSummary] = useState('')
   const [content, setContent] = useState('')
   const [author, setAuthor] = useState('')
