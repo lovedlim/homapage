@@ -2,6 +2,7 @@ import type { HTMLAttributes } from 'react'
 import { cn } from '../../lib/cn'
 
 type CategoryCode =
+  | 'AI_UTIL'
   | 'FIELD'
   | 'EQUIPMENT'
   | 'PREVENTION'
@@ -15,6 +16,7 @@ interface BadgeProps extends HTMLAttributes<HTMLDivElement> {
 }
 
 const categoryColors: Record<CategoryCode, string> = {
+  AI_UTIL: 'from-cyan-500/80 to-teal-500/80',
   FIELD: 'from-red-500/80 to-orange-500/80',
   EQUIPMENT: 'from-sky-500/80 to-cyan-400/80',
   PREVENTION: 'from-emerald-500/80 to-lime-400/80',

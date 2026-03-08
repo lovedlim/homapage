@@ -1,8 +1,8 @@
 /**
- * 이미지를 원본 대비 약 1/20 용량으로 압축합니다.
+ * 이미지를 원본 대비 약 1/10 용량으로 압축합니다.
  * Canvas API로 리사이즈 + JPEG quality 조절을 병행합니다.
  */
-export function compressImage(file: File, targetRatio = 0.05): Promise<File> {
+export function compressImage(file: File, targetRatio = 0.1): Promise<File> {
   return new Promise((resolve, reject) => {
     const img = new Image()
     const url = URL.createObjectURL(file)

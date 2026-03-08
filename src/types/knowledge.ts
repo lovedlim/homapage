@@ -1,4 +1,5 @@
 export type CategoryCode =
+  | 'AI_UTIL'
   | 'FIELD'
   | 'EQUIPMENT'
   | 'PREVENTION'

@@ -1,5 +1,5 @@
 import type { VercelRequest, VercelResponse } from '@vercel/node'
-import { GoogleGenerativeAI } from '@google/genai'
+import { GoogleGenAI } from '@google/genai'
 
 type Role = 'user' | 'assistant'
 
@@ -18,6 +18,12 @@ if (!apiKey) {
   // eslint-disable-next-line no-console
   console.warn('[Gemini] GEMINI_API_KEY 환경 변수가 설정되지 않았습니다.')
 }
+
+const SYSTEM_INSTRUCTION =
+  '당신은 서울특별시 소방재난본부의 "서울소방 GPT"입니다. ' +
+  '현장 활동, 장비 운용, 화재 예방, 교육·연구와 관련된 질문에 답변합니다. ' +
+  '항상 한국어로 답변하며, 실제 사고 대응·의사결정 전에 반드시 서울소방 공식 지침과 상급자의 확인이 필요하다는 점을 분명히 알립니다. ' +
+  '모르는 내용은 아는 척하지 말고, 공식 자료 확인을 권고하세요.'
 
 export default async function handler(req: VercelRequest, res: VercelResponse) {
   if (req.method !== 'POST') {
@@ -38,25 +44,18 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   }
 
   try {
-    const client = new GoogleGenerativeAI(apiKey)
+    const ai = new GoogleGenAI({ apiKey })
 
-    const model = client.getGenerativeModel({
-      model: 'gemini-1.5-pro',
-      systemInstruction:
-        '당신은 서울특별시 소방재난본부의 \"서울소방 GPT\"입니다. ' +
-        '현장 활동, 장비 운용, 화재 예방, 교육·연구와 관련된 질문에 답변합니다. ' +
-        '항상 한국어로 답변하며, 실제 사고 대응·의사결정 전에 반드시 서울소방 공식 지침과 상급자의 확인이 필요하다는 점을 분명히 알립니다. ' +
-        '모르는 내용은 아는 척하지 말고, 공식 자료 확인을 권고하세요.',
-    })
-
-    const history = body.messages.map((m) => ({
-      role: m.role === 'user' ? 'user' : 'model',
+    const contents = body.messages.map((m) => ({
+      role: (m.role === 'user' ? 'user' : 'model') as 'user' | 'model',
       parts: [{ text: m.content }],
-    })) as Parameters<typeof model.startChat>[0]['history']
+    }))
 
-    const chat = model.startChat({
-      history,
-      generationConfig: {
+    const response = await ai.models.generateContent({
+      model: 'gemini-2.5-flash',
+      contents,
+      config: {
+        systemInstruction: SYSTEM_INSTRUCTION,
         temperature: 0.4,
         topK: 32,
         topP: 0.9,
@@ -64,10 +63,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       },
     })
 
-    const lastUser = body.messages.at(-1)
-
-    const result = await chat.sendMessage(lastUser?.content ?? '')
-    const text = await result.response.text()
+    const text = response.text ?? ''
 
     return res.status(200).json({ reply: text })
   } catch (error) {
@@ -78,4 +74,3 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       .json({ error: 'Gemini 호출 중 오류가 발생했습니다.' })
   }
 }
-

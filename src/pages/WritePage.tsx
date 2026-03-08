@@ -6,6 +6,7 @@ import { createPost, uploadImage } from '../lib/supabaseClient'
 import { compressImage } from '../lib/imageCompress'
 
 const categoryOptions: { code: CategoryCode; label: string }[] = [
+  { code: 'AI_UTIL', label: 'AI 활용' },
   { code: 'LECTURE', label: '강의신청' },
   { code: 'NOTICE', label: '공지사항' },
   { code: 'BOARD', label: '자유게시판' },
@@ -100,22 +101,39 @@ export function WritePage() {
     try {
       const imageUrls: string[] = []
       for (const img of images) {
-        const url = await uploadImage(img.file)
-        imageUrls.push(url)
+        try {
+          const url = await uploadImage(img.file)
+          imageUrls.push(url)
+        } catch (uploadErr) {
+          console.warn('[WritePage] 이미지 업로드 건너뜀:', uploadErr)
+          // 이미지 업로드 실패 시 해당 이미지 제외하고 진행 (텍스트만 등록)
+        }
       }
+
+      const imageMarkdown =
+        imageUrls.length > 0
+          ? imageUrls.map((url) => `![첨부사진](${url})`).join('\n\n') + '\n\n'
+          : ''
+      const contentMarkdown = imageMarkdown + content
 
       const created = await createPost({
         title: title.trim(),
         category,
         summary: summary.trim(),
-        content_markdown: content,
+        content_markdown: contentMarkdown,
         image_urls: imageUrls.length > 0 ? imageUrls : null,
         thumbnail_url: imageUrls[0] ?? null,
         author_display_name: author.trim() || null,
       })
       navigate(`/post/${created.id}`)
-    } catch {
-      setError('글을 저장하는 중 오류가 발생했습니다.')
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : '글을 저장하는 중 오류가 발생했습니다.'
+      const hint = msg.includes('Bucket') || msg.includes('bucket')
+        ? ' → supabase/SETUP.md 참고'
+        : msg.includes('환경 변수') || msg.includes('RLS')
+          ? ' → Vercel에 VITE_SUPABASE_URL, VITE_SUPABASE_ANON_KEY 설정 후 재배포'
+          : ''
+      setError(msg + hint)
     } finally {
       setLoading(false)
     }
@@ -131,10 +149,10 @@ export function WritePage() {
 
       <header>
         <h1 className="text-2xl font-bold" style={{ fontFamily: 'var(--font-heading)' }}>
-          서울소방 지식 아카이브에 글 쓰기
+          글 쓰기
         </h1>
         <p className="mt-1 text-sm" style={{ color: 'var(--color-text-secondary)' }}>
-          현장 경험, 장비 운용 노하우, 예방 활동 사례를 자유롭게 기록해 주세요.
+          AI 활용·강의·공지·자유게시판·연구자료 등 카테고리별로 기록하세요.
         </p>
       </header>
 
@@ -160,14 +178,14 @@ export function WritePage() {
         <label className="flex flex-col gap-1.5">
           <span className="text-xs font-semibold" style={{ color: 'var(--color-text-secondary)' }}>요약문 *</span>
           <textarea value={summary} onChange={(e) => setSummary(e.target.value)}
-            placeholder="이 지식 카드의 핵심 내용을 2~3문장으로 요약해 주세요."
+            placeholder="핵심 내용 2~3문장으로 요약"
             rows={3} style={{ ...inputStyle, resize: 'vertical' as const }} />
         </label>
 
         {/* Image Upload */}
         <div className="flex flex-col gap-2">
           <span className="text-xs font-semibold" style={{ color: 'var(--color-text-secondary)' }}>
-            사진 첨부 (자동 1/20 압축)
+            사진 첨부 (자동 1/10 압축)
           </span>
 
           <input ref={fileRef} type="file" accept="image/*" multiple
@@ -191,7 +209,7 @@ export function WritePage() {
               {images.map((img) => (
                 <div key={img.id} className="group relative overflow-hidden rounded-xl"
                   style={{ border: '1px solid var(--color-border)', background: 'var(--color-surface)' }}>
-                  <img src={img.preview} alt="" className="aspect-square w-full object-cover" />
+                  <img src={img.preview} alt="" className="w-full object-contain" style={{ maxHeight: 200 }} />
                   <button type="button" onClick={() => removeImage(img.id)}
                     className="absolute right-1.5 top-1.5 flex h-6 w-6 items-center justify-center rounded-full text-white opacity-0 transition-opacity group-hover:opacity-100"
                     style={{ background: 'rgba(0,0,0,0.7)' }}>
@@ -212,7 +230,7 @@ export function WritePage() {
         <label className="flex flex-col gap-1.5">
           <span className="text-xs font-semibold" style={{ color: 'var(--color-text-secondary)' }}>본문 (Markdown 지원) *</span>
           <textarea value={content} onChange={(e) => setContent(e.target.value)}
-            placeholder={`## 1. 상황 개요\n\n## 2. 초기 대응 절차\n\n- 항목 1\n- 항목 2`}
+            placeholder={`![이미지 설명](이미지 URL)\n\n[클릭 시 이동할 링크 이름](URL)\n\n(본문 내용)`}
             rows={12} style={{ ...inputStyle, resize: 'vertical' as const, fontFamily: 'monospace, var(--font-body)' }} />
         </label>
 
@@ -226,9 +244,9 @@ export function WritePage() {
           style={{ background: 'rgba(255,255,255,0.02)', border: '1px solid var(--color-border)', color: 'var(--color-text-muted)' }}>
           <p className="mb-1 font-semibold" style={{ color: 'var(--color-text-secondary)' }}>작성 가이드</p>
           <ul className="space-y-0.5">
-            <li>• 사진은 업로드 시 자동으로 원본의 약 1/20 크기로 압축됩니다.</li>
-            <li>• 실제 사례는 개인정보를 제거한 뒤 서술해 주세요.</li>
-            <li>• 서울소방 공식 지침과 다른 내용은 반드시 명시해야 합니다.</li>
+            <li>• 사진은 자동 1/10 압축 후 본문 최상단에 배치됩니다</li>
+            <li>• [링크이름](URL) 형식의 첫 링크는 목록 클릭 시 바로 이동됩니다</li>
+            <li>• 개인정보 제거 후 서술, 공식 지침과 다른 내용은 반드시 명시</li>
           </ul>
         </div>
 

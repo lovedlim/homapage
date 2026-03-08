@@ -1,8 +1,8 @@
 import type { ReactNode } from 'react'
-import { Flame, PenLine, Menu, X } from 'lucide-react'
+import { Flame, PenLine, Menu, X, Database, CheckCircle, XCircle } from 'lucide-react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
-import { useState } from 'react'
-import { ChatFloating } from '../chat/ChatFloating'
+import { useState, useEffect } from 'react'
+import { getSupabaseStatus, testSupabaseConnection } from '../../lib/supabaseClient'
 
 interface PageShellProps {
   children: ReactNode
@@ -16,6 +16,15 @@ export function PageShell({ children }: PageShellProps) {
   const location = useLocation()
   const navigate = useNavigate()
   const [mobileOpen, setMobileOpen] = useState(false)
+  const [supabaseStatus, setSupabaseStatus] = useState<{ env: boolean; connection: boolean | null }>({ env: false, connection: null })
+
+  useEffect(() => {
+    const { connected } = getSupabaseStatus()
+    setSupabaseStatus((s) => ({ ...s, env: connected }))
+    if (connected) {
+      testSupabaseConnection().then((r) => setSupabaseStatus((s) => ({ ...s, connection: r.ok })))
+    }
+  }, [])
 
   return (
     <div className="min-h-screen" style={{ background: 'var(--color-background)' }}>
@@ -36,7 +45,7 @@ export function PageShell({ children }: PageShellProps) {
                 서울소방 GPT
               </span>
               <span className="text-[10px] font-light" style={{ color: 'var(--color-text-muted)' }}>
-                미래 소방 지식 아카이브
+                AI 지식 아카이브
               </span>
             </div>
           </button>
@@ -125,15 +134,44 @@ export function PageShell({ children }: PageShellProps) {
       <footer className="border-t" style={{ borderColor: 'var(--color-border)' }}>
         <div className="mx-auto flex max-w-6xl flex-col items-center gap-2 px-5 py-6 text-center md:flex-row md:justify-between md:px-8 md:text-left">
           <span className="text-xs" style={{ color: 'var(--color-text-muted)' }}>
-            © {new Date().getFullYear()} 서울소방 GPT – 미래 소방 지식 아카이브
+            © {new Date().getFullYear()} 서울소방 GPT – AI 지식 아카이브
           </span>
-          <span className="text-xs" style={{ color: 'var(--color-text-muted)' }}>
-            실 운영 시 서울소방 공식 지침과 함께 검증된 정보만 제공합니다.
-          </span>
+          <div className="flex items-center gap-3">
+            <span
+              className="flex items-center gap-1.5 text-[11px]"
+              style={{ color: 'var(--color-text-muted)' }}
+              title={supabaseStatus.env
+                ? supabaseStatus.connection === true
+                  ? 'Supabase 연결됨'
+                  : supabaseStatus.connection === false
+                    ? 'Supabase 연결 실패 (Vercel 환경 변수 확인)'
+                    : 'Supabase 연결 확인 중...'
+                : 'Supabase 미연동 (Vercel에 VITE_SUPABASE_URL, VITE_SUPABASE_ANON_KEY 설정 필요)'}
+            >
+              <Database className="h-3 w-3" />
+              Supabase:{' '}
+              {!supabaseStatus.env ? (
+                <span className="flex items-center gap-1" style={{ color: '#94a3b8' }}>
+                  미연동
+                </span>
+              ) : supabaseStatus.connection === true ? (
+                <span className="flex items-center gap-1" style={{ color: '#22c55e' }}>
+                  <CheckCircle className="h-3 w-3" /> 연결됨
+                </span>
+              ) : supabaseStatus.connection === false ? (
+                <span className="flex items-center gap-1" style={{ color: '#f87171' }}>
+                  <XCircle className="h-3 w-3" /> 연결 실패
+                </span>
+              ) : (
+                <span style={{ color: '#94a3b8' }}>확인 중...</span>
+              )}
+            </span>
+            <span className="text-xs" style={{ color: 'var(--color-text-muted)' }}>
+              검증된 정보만 제공합니다.
+            </span>
+          </div>
         </div>
       </footer>
-
-      <ChatFloating />
     </div>
   )
 }

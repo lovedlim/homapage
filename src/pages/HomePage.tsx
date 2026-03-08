@@ -1,10 +1,67 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, useCallback } from 'react'
 import {
-  Flame, LayoutGrid, ArrowRight, GraduationCap, Bell, MessageSquare, FlaskConical,
+  Flame, LayoutGrid, ArrowRight, GraduationCap, Bell, MessageSquare, FlaskConical, Sparkles, Pencil, Trash2,
 } from 'lucide-react'
-import { Link } from 'react-router-dom'
+import { Link, useNavigate, useLocation } from 'react-router-dom'
 import type { KnowledgePost, CategoryCode } from '../types/knowledge'
 import { fetchPostsByCategory } from '../lib/supabaseClient'
+import { LinkifyText } from '../lib/linkifyText'
+import { DeleteConfirmModal } from '../components/DeleteConfirmModal'
+
+function CategoryPill({
+  cat,
+  selected,
+  onClick,
+  style,
+}: {
+  cat: { code: CategoryCode | 'ALL'; label: string; icon: React.ReactNode; color: string }
+  selected: boolean
+  onClick: () => void
+  style?: React.CSSProperties
+}) {
+  const [ripple, setRipple] = useState(false)
+  const [ripplePos, setRipplePos] = useState({ x: 50, y: 50 })
+
+  const handleClick = useCallback(
+    (e: React.MouseEvent<HTMLButtonElement>) => {
+      const rect = e.currentTarget.getBoundingClientRect()
+      const x = ((e.clientX - rect.left) / rect.width) * 100
+      const y = ((e.clientY - rect.top) / rect.height) * 100
+      setRipplePos({ x, y })
+      setRipple(true)
+      onClick()
+      setTimeout(() => setRipple(false), 500)
+    },
+    [onClick],
+  )
+
+  return (
+    <button
+      type="button"
+      onClick={handleClick}
+      className={`dashboard-btn flex items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-medium ${ripple ? 'ripple' : ''}`}
+      style={{
+        ...style,
+        '--ripple-x': `${ripplePos.x}%`,
+        '--ripple-y': `${ripplePos.y}%`,
+        background: selected ? 'var(--color-accent)' : 'var(--color-surface)',
+        color: selected ? '#fff' : 'var(--color-text-secondary)',
+        border: selected ? '1px solid var(--color-accent)' : '1px solid var(--color-border)',
+        boxShadow: selected ? '0 4px 16px rgba(220,38,38,0.3)' : '0 1px 3px rgba(0,0,0,0.2)',
+      } as React.CSSProperties}
+    >
+      <span
+        className="inline-flex shrink-0 [&>svg]:text-current"
+        style={{ color: selected ? '#fff' : cat.color }}
+      >
+        {cat.icon}
+      </span>
+      {cat.label}
+    </button>
+  )
+}
+
+const noticeCategory = { code: 'NOTICE' as const, label: '공지사항', color: '#fbbf24', icon: <Bell size={18} strokeWidth={2.5} /> }
 
 const categories: {
   code: CategoryCode | 'ALL'
@@ -13,27 +70,43 @@ const categories: {
   icon: React.ReactNode
   color: string
 }[] = [
-  { code: 'ALL', label: '전체', description: '서울소방 지식 전체 보기', icon: <LayoutGrid className="h-4 w-4" />, color: '#dc2626' },
-  { code: 'LECTURE', label: '강의신청', description: '교육·훈련·강의', icon: <GraduationCap className="h-4 w-4" />, color: '#a855f7' },
-  { code: 'NOTICE', label: '공지사항', description: '서울소방 주요 안내', icon: <Bell className="h-4 w-4" />, color: '#f59e0b' },
-  { code: 'BOARD', label: '자유게시판', description: '현장 노하우·자유 토론', icon: <MessageSquare className="h-4 w-4" />, color: '#64748b' },
-  { code: 'RESEARCH', label: '연구자료', description: '통계·분석·연구', icon: <FlaskConical className="h-4 w-4" />, color: '#ec4899' },
+  { code: 'ALL', label: '전체', description: '서울소방 지식 전체 보기', icon: <LayoutGrid size={18} strokeWidth={2.5} />, color: '#ef4444' },
+  { code: 'AI_UTIL', label: 'AI 활용', description: 'AI 도구·활용 사례', icon: <Sparkles size={18} strokeWidth={2.5} />, color: '#22d3ee' },
+  { code: 'LECTURE', label: '강의신청', description: '교육·훈련·강의', icon: <GraduationCap size={18} strokeWidth={2.5} />, color: '#a78bfa' },
+  { code: 'BOARD', label: '자유게시판', description: '현장 노하우·자유 토론', icon: <MessageSquare size={18} strokeWidth={2.5} />, color: '#94a3b8' },
+  { code: 'RESEARCH', label: '연구자료', description: '통계·분석·연구', icon: <FlaskConical size={18} strokeWidth={2.5} />, color: '#f472b6' },
 ]
 
 export function HomePage() {
+  const navigate = useNavigate()
+  const location = useLocation()
   const [selected, setSelected] = useState<CategoryCode | 'ALL'>('ALL')
   const [posts, setPosts] = useState<KnowledgePost[]>([])
+  const [noticePosts, setNoticePosts] = useState<KnowledgePost[]>([])
   const [loading, setLoading] = useState(false)
+  const [deletePostId, setDeletePostId] = useState<string | null>(null)
+
+  useEffect(() => {
+    let cancelled = false
+    ;(async () => {
+      const data = await fetchPostsByCategory('NOTICE')
+      if (!cancelled) setNoticePosts(data)
+    })()
+    return () => { cancelled = true }
+  }, [location.search])
 
   useEffect(() => {
     let cancelled = false
     ;(async () => {
       setLoading(true)
-      const data = await fetchPostsByCategory(selected === 'ALL' ? undefined : selected)
+      const data = await fetchPostsByCategory(
+        selected === 'ALL' ? undefined : selected,
+        selected === 'ALL' ? { excludeCategories: ['NOTICE'] } : undefined
+      )
       if (!cancelled) { setPosts(data); setLoading(false) }
     })()
     return () => { cancelled = true }
-  }, [selected])
+  }, [selected, location.search])
 
   return (
     <div className="space-y-6">
@@ -54,10 +127,10 @@ export function HomePage() {
           style={{ background: 'linear-gradient(to right, rgba(5,5,5,0.92) 35%, rgba(5,5,5,0.55) 65%, rgba(5,5,5,0.3) 100%)' }} />
 
         <div className="relative z-10 px-6 py-6 md:px-10 md:py-10">
-          <div className="inline-flex items-center gap-2 rounded-full px-3 py-1 text-xs"
+          <div className="inline-flex items-center gap-2 rounded-full px-3 py-1.5 text-sm"
             style={{ background: 'rgba(220,38,38,0.15)', border: '1px solid rgba(220,38,38,0.25)', color: '#f87171' }}>
-            <Flame className="h-3 w-3" />
-            AI 시대를 선도하는 서울소방
+            <Flame className="h-3.5 w-3.5" />
+            AI 시대를 선도하는 서울소방GPT
           </div>
 
           <h1 className="mt-3 text-2xl font-bold leading-tight tracking-tight md:text-4xl"
@@ -69,8 +142,7 @@ export function HomePage() {
 
           <p className="mt-2 max-w-lg text-xs leading-relaxed md:text-sm"
             style={{ color: 'rgba(255,255,255,0.75)' }}>
-            강의 신청, 공지사항, 자유게시판, 연구 자료를 한곳에서 탐색하고,
-            서울소방 전문 AI 비서와 함께 안전을 준비해 보세요.
+            AI 활용·강의·자유게시판·연구자료를 한곳에서 탐색하세요.
           </p>
 
           <div className="mt-4">
@@ -86,32 +158,121 @@ export function HomePage() {
         </div>
       </section>
 
-      {/* ── 콘텐츠 대시보드 ── */}
-      <section>
-        <div className="mb-3 flex items-center gap-2">
-          <span className="inline-block h-4 w-1 rounded-full" style={{ background: 'var(--color-accent)' }} />
-          <h2 className="text-sm font-bold tracking-tight"
-            style={{ fontFamily: 'var(--font-heading)', color: 'var(--color-text-primary)' }}>
-            콘텐츠 대시보드
-          </h2>
-        </div>
-
-        <div className="flex flex-wrap gap-2">
-          {categories.map((cat) => (
-            <button
-              key={cat.code}
-              type="button"
-              onClick={() => setSelected(cat.code)}
-              className="rounded-full px-3.5 py-1.5 text-xs font-medium transition-all"
+      {/* ── 공지사항 (항상 상단 고정) ── */}
+      {noticePosts.length > 0 && (
+        <section
+          className="rounded-2xl p-5"
+          style={{
+            background: 'var(--color-card)',
+            border: '1px solid var(--color-border)',
+            boxShadow: '0 2px 20px rgba(0,0,0,0.2)',
+          }}
+        >
+          <div className="mb-4 flex items-center gap-3">
+            <div
+              className="flex h-9 w-9 items-center justify-center rounded-xl"
               style={{
-                background: selected === cat.code ? 'var(--color-accent)' : 'var(--color-card)',
-                color: selected === cat.code ? '#fff' : 'var(--color-text-secondary)',
-                border: selected === cat.code ? '1px solid var(--color-accent)' : '1px solid var(--color-border)',
-                boxShadow: selected === cat.code ? '0 2px 12px rgba(220,38,38,0.25)' : 'none',
+                background: 'linear-gradient(135deg, rgba(251,191,36,0.2) 0%, rgba(251,191,36,0.08) 100%)',
+                border: '1px solid rgba(251,191,36,0.2)',
               }}
             >
-              {cat.label}
-            </button>
+              <Bell className="h-4 w-4" style={{ color: noticeCategory.color }} />
+            </div>
+            <div>
+              <h2
+                className="text-base font-bold tracking-tight"
+                style={{ fontFamily: 'var(--font-heading)', color: 'var(--color-text-primary)' }}
+              >
+                공지사항
+              </h2>
+              <p className="text-xs" style={{ color: 'var(--color-text-muted)' }}>
+                서울소방GPT 주요안내
+              </p>
+            </div>
+          </div>
+          <div className="flex flex-col gap-2">
+            {noticePosts.map((post) => {
+              const handleClick = () => navigate(`/post/${post.id}`)
+              return (
+                <div
+                  key={post.id}
+                  role="button"
+                  tabIndex={0}
+                  onClick={handleClick}
+                  onKeyDown={(e) => e.key === 'Enter' && handleClick()}
+                  className="flex cursor-pointer items-center justify-between gap-3 rounded-xl px-4 py-1.5 transition-all hover:opacity-90"
+                  style={{
+                    background: 'rgba(251,191,36,0.08)',
+                    border: '1px solid rgba(251,191,36,0.2)',
+                  }}
+                >
+                  <span className="line-clamp-1 flex-1 text-sm font-medium" style={{ color: 'var(--color-text-primary)' }}>
+                    {post.title}
+                  </span>
+                  <div className="flex shrink-0 items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={(e) => { e.stopPropagation(); setDeletePostId(post.id) }}
+                      className="rounded p-1 opacity-60 transition-opacity hover:opacity-100"
+                      style={{ color: '#dc2626' }}
+                      title="삭제"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </button>
+                    <span className="text-[11px]" style={{ color: 'var(--color-text-muted)' }}>
+                      {new Date(post.created_at).toLocaleDateString('ko-KR')}
+                    </span>
+                  </div>
+                </div>
+              )
+            })}
+          </div>
+        </section>
+      )}
+
+      {/* ── 콘텐츠 대시보드 ── */}
+      <section
+        className="dashboard-section rounded-2xl p-5"
+        style={{
+          background: 'var(--color-card)',
+          border: '1px solid var(--color-border)',
+          boxShadow: '0 2px 20px rgba(0,0,0,0.2)',
+        }}
+      >
+        <div className="mb-4 flex items-center justify-between">
+          <div className="flex items-center gap-3">
+            <div
+              className="flex h-9 w-9 items-center justify-center rounded-xl"
+              style={{
+                background: 'linear-gradient(135deg, rgba(220,38,38,0.2) 0%, rgba(220,38,38,0.08) 100%)',
+                border: '1px solid rgba(220,38,38,0.2)',
+              }}
+            >
+              <LayoutGrid className="h-4 w-4" style={{ color: 'var(--color-accent)' }} />
+            </div>
+            <div>
+              <h2
+                className="text-base font-bold tracking-tight"
+                style={{ fontFamily: 'var(--font-heading)', color: 'var(--color-text-primary)' }}
+              >
+                콘텐츠 대시보드
+              </h2>
+              <p className="text-xs" style={{ color: 'var(--color-text-muted)' }}>
+                AI 활용·강의·자유게시판·연구자료
+              </p>
+            </div>
+          </div>
+        </div>
+
+        <div className="flex flex-wrap gap-2.5">
+          {categories.map((cat, idx) => (
+            <CategoryPill
+              key={cat.code}
+              cat={cat}
+              selected={selected === cat.code}
+              onClick={() => setSelected(cat.code)}
+              style={{ animationDelay: `${idx * 40}ms` }}
+            />
           ))}
         </div>
       </section>
@@ -134,32 +295,68 @@ export function HomePage() {
               style={{ background: 'var(--color-card)', border: '1px dashed var(--color-border-hover)' }}>
               <Flame className="mx-auto mb-3 h-10 w-10" style={{ color: 'var(--color-text-muted)' }} />
               <p className="text-sm font-medium" style={{ color: 'var(--color-text-secondary)' }}>
-                아직 등록된 지식 카드가 없습니다.
+                등록된 지식 카드가 없습니다.
               </p>
               <Link to="/write" className="mt-2 inline-flex items-center gap-1 text-xs font-semibold"
                 style={{ color: 'var(--color-accent-light)' }}>
-                첫 번째 서울소방 지식을 기록해 보세요
+                첫 지식을 기록해 보세요
                 <ArrowRight className="h-3 w-3" />
               </Link>
             </div>
           ) : (
             posts.map((post) => {
               const cat = categories.find(c => c.code === post.category)
+              const handleClick = () => navigate(`/post/${post.id}`)
               return (
-                <Link key={post.id} to={`/post/${post.id}`}
-                  className="group flex flex-col rounded-2xl p-5 transition-all duration-200 glass-hover"
+                <div
+                  key={post.id}
+                  role="button"
+                  tabIndex={0}
+                  onClick={handleClick}
+                  onKeyDown={(e) => e.key === 'Enter' && handleClick()}
+                  className="group flex cursor-pointer flex-col rounded-2xl p-5 transition-all duration-200 glass-hover"
                   style={{
                     background: 'var(--color-card)',
                     border: '1px solid var(--color-border)',
-                  }}>
+                  }}
+                >
                   <div className="flex items-center justify-between">
-                    <span className="rounded-md px-2 py-0.5 text-[10px] font-semibold"
+                    <span className="rounded-md px-2 py-0.5 text-xs font-semibold"
                       style={{ background: `${cat?.color ?? '#dc2626'}18`, color: cat?.color ?? '#dc2626' }}>
                       {cat?.label ?? post.category}
                     </span>
-                    <span className="text-[11px]" style={{ color: 'var(--color-text-muted)' }}>
-                      {new Date(post.created_at).toLocaleDateString('ko-KR')}
-                    </span>
+                    <div className="flex items-center gap-2">
+                      <Link
+                        to={`/post/${post.id}/edit`}
+                        onClick={(e) => e.stopPropagation()}
+                        className="flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold transition-all hover:opacity-90"
+                        style={{
+                          color: '#fff',
+                          background: 'var(--color-accent)',
+                          border: '1px solid var(--color-accent)',
+                          boxShadow: '0 2px 8px rgba(220,38,38,0.3)',
+                        }}
+                      >
+                        <Pencil className="h-3.5 w-3.5" />
+                        수정
+                      </Link>
+                      <button
+                        type="button"
+                        onClick={(e) => { e.stopPropagation(); setDeletePostId(post.id) }}
+                        className="flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold transition-all hover:opacity-90"
+                        style={{
+                          color: '#fff',
+                          background: '#dc2626',
+                          border: '1px solid #dc2626',
+                        }}
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                        삭제
+                      </button>
+                      <span className="text-[11px]" style={{ color: 'var(--color-text-muted)' }}>
+                        {new Date(post.created_at).toLocaleDateString('ko-KR')}
+                      </span>
+                    </div>
                   </div>
 
                   <h3 className="mt-3 line-clamp-2 text-[15px] font-semibold leading-snug"
@@ -169,7 +366,7 @@ export function HomePage() {
 
                   <p className="mt-2 line-clamp-3 flex-1 text-[13px] leading-relaxed"
                     style={{ color: 'var(--color-text-secondary)' }}>
-                    {post.summary}
+                    <LinkifyText>{post.summary}</LinkifyText>
                   </p>
 
                   <div className="mt-4 flex items-center justify-between border-t pt-3"
@@ -184,12 +381,26 @@ export function HomePage() {
                       <ArrowRight className="h-3 w-3" />
                     </span>
                   </div>
-                </Link>
+                </div>
               )
             })
           )}
         </div>
       </section>
+
+      {deletePostId && (
+        <DeleteConfirmModal
+          open={!!deletePostId}
+          onClose={() => setDeletePostId(null)}
+          postId={deletePostId}
+          postTitle={posts.find((p) => p.id === deletePostId)?.title ?? noticePosts.find((p) => p.id === deletePostId)?.title}
+          onDeleted={() => {
+            setPosts((prev) => prev.filter((p) => p.id !== deletePostId))
+            setNoticePosts((prev) => prev.filter((p) => p.id !== deletePostId))
+            setDeletePostId(null)
+          }}
+        />
+      )}
     </div>
   )
 }

@@ -1,19 +1,25 @@
 import { useEffect, useState } from 'react'
-import { useParams, Link } from 'react-router-dom'
+import { useParams, Link, useNavigate } from 'react-router-dom'
 import ReactMarkdown from 'react-markdown'
-import { ArrowLeft, Eye, User, Calendar, Flame } from 'lucide-react'
+import { ArrowLeft, Eye, User, Calendar, Flame, Pencil, Trash2 } from 'lucide-react'
 import { fetchPostById } from '../lib/supabaseClient'
+import { DeleteConfirmModal } from '../components/DeleteConfirmModal'
+import { LinkifyText } from '../lib/linkifyText'
+import { extractUrlsFromMarkdown } from '../lib/linkEmbed'
+import { LinkEmbeds } from '../components/LinkEmbed'
 import type { KnowledgePost } from '../types/knowledge'
 
 const categoryLabels: Record<string, string> = {
-  FIELD: '현장활동', EQUIPMENT: '장비관리', PREVENTION: '예방정보',
+  AI_UTIL: 'AI 활용', FIELD: '현장활동', EQUIPMENT: '장비관리', PREVENTION: '예방정보',
   LECTURE: '강의신청', NOTICE: '공지사항', BOARD: '자유게시판', RESEARCH: '연구자료',
 }
 
 export function PostDetailPage() {
   const { id } = useParams<{ id: string }>()
+  const navigate = useNavigate()
   const [post, setPost] = useState<KnowledgePost | null>(null)
   const [loading, setLoading] = useState(false)
+  const [deleteModalOpen, setDeleteModalOpen] = useState(false)
 
   useEffect(() => {
     if (!id) return
@@ -43,7 +49,7 @@ export function PostDetailPage() {
         style={{ background: 'var(--color-card)', border: '1px dashed var(--color-border-hover)' }}>
         <Flame className="mx-auto mb-3 h-10 w-10" style={{ color: 'var(--color-text-muted)' }} />
         <p className="text-sm" style={{ color: 'var(--color-text-secondary)' }}>
-          해당 지식 카드를 찾을 수 없습니다.
+          지식 카드를 찾을 수 없습니다.
         </p>
         <Link to="/" className="mt-3 inline-flex items-center gap-1 text-xs font-semibold"
           style={{ color: 'var(--color-accent-light)' }}>
@@ -56,13 +62,63 @@ export function PostDetailPage() {
 
   return (
     <div className="mx-auto max-w-3xl space-y-5">
-      <Link to="/" className="inline-flex items-center gap-1.5 text-xs font-medium transition-colors"
-        style={{ color: 'var(--color-text-muted)' }}>
-        <ArrowLeft className="h-3.5 w-3.5" />
-        목록으로 돌아가기
-      </Link>
+      {/* 이미지 최우선 배치 - 클릭 시 가장 먼저 보이도록 */}
+      {post.image_urls && post.image_urls.length > 0 && (
+        <div className="grid gap-3 grid-cols-1 sm:grid-cols-2">
+          {post.image_urls.map((url, i) => (
+            <a key={i} href={url} target="_blank" rel="noopener noreferrer"
+              className="block rounded-2xl transition-transform hover:scale-[1.01]"
+              style={{ border: '1px solid var(--color-border)' }}>
+              <img src={url} alt={`첨부 사진 ${i + 1}`}
+                className="w-full h-auto object-contain" />
+            </a>
+          ))}
+        </div>
+      )}
 
-      {/* Header */}
+      <div className="flex items-center justify-between">
+        <Link to="/" className="inline-flex items-center gap-1.5 text-xs font-medium transition-colors"
+          style={{ color: 'var(--color-text-muted)' }}>
+          <ArrowLeft className="h-3.5 w-3.5" />
+          목록으로 돌아가기
+        </Link>
+        <div className="flex items-center gap-2">
+          <Link
+            to={`/post/${post.id}/edit`}
+            className="inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-medium transition-colors"
+            style={{
+              color: 'var(--color-accent-light)',
+              border: '1px solid rgba(220,38,38,0.3)',
+              background: 'rgba(220,38,38,0.08)',
+            }}
+          >
+            <Pencil className="h-3.5 w-3.5" />
+            수정
+          </Link>
+          <button
+            type="button"
+            onClick={() => setDeleteModalOpen(true)}
+            className="inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-medium transition-colors"
+            style={{
+              color: '#f87171',
+              border: '1px solid rgba(239,68,68,0.3)',
+              background: 'rgba(239,68,68,0.08)',
+            }}
+          >
+            <Trash2 className="h-3.5 w-3.5" />
+            삭제
+          </button>
+        </div>
+      </div>
+
+      <DeleteConfirmModal
+        open={deleteModalOpen}
+        onClose={() => setDeleteModalOpen(false)}
+        postId={post.id}
+        postTitle={post.title}
+        onDeleted={() => navigate('/?refresh=' + Date.now(), { replace: true })}
+      />
+
       <header className="space-y-3">
         <span className="inline-block rounded-md px-2.5 py-1 text-[11px] font-semibold"
           style={{ background: 'rgba(220,38,38,0.12)', color: '#f87171' }}>
@@ -95,35 +151,36 @@ export function PostDetailPage() {
           핵심 요약
         </h2>
         <p className="text-sm leading-relaxed" style={{ color: 'rgba(255,255,255,0.85)' }}>
-          {post.summary}
+          <LinkifyText>{post.summary}</LinkifyText>
         </p>
       </div>
 
-      {/* Attached images */}
-      {post.image_urls && post.image_urls.length > 0 && (
-        <div className="space-y-2">
-          <h2 className="text-xs font-bold uppercase tracking-wider"
-            style={{ color: 'var(--color-text-muted)', fontFamily: 'var(--font-heading)' }}>
-            첨부 사진
-          </h2>
-          <div className="grid gap-3 grid-cols-1 sm:grid-cols-2">
-            {post.image_urls.map((url, i) => (
-              <a key={i} href={url} target="_blank" rel="noopener noreferrer"
-                className="block overflow-hidden rounded-xl transition-transform hover:scale-[1.01]"
-                style={{ border: '1px solid var(--color-border)' }}>
-                <img src={url} alt={`첨부 사진 ${i + 1}`}
-                  className="w-full object-cover" style={{ maxHeight: 400 }} />
-              </a>
-            ))}
-          </div>
-        </div>
-      )}
+      {/* 링크 임베드 */}
+      {(() => {
+        const urls = extractUrlsFromMarkdown(post.content_markdown)
+        return urls.length > 0 ? <LinkEmbeds urls={urls} className="mt-5" /> : null
+      })()}
 
       {/* Markdown body */}
       <article className="rounded-2xl p-6 md:p-8"
         style={{ background: 'var(--color-card)', border: '1px solid var(--color-border)' }}>
         <div className="prose-custom">
-          <ReactMarkdown>{post.content_markdown}</ReactMarkdown>
+          <ReactMarkdown
+            components={{
+              a: ({ href, children, ...props }) => (
+                <a href={href} target="_blank" rel="noopener noreferrer" {...props}
+                  style={{ color: 'var(--color-accent-light)', textDecoration: 'underline' }}>
+                  {children}
+                </a>
+              ),
+              img: ({ src, alt, ...props }) => (
+                <img src={src} alt={alt ?? ''} {...props}
+                  className="max-w-full h-auto object-contain" style={{ display: 'block' }} />
+              ),
+            }}
+          >
+            {post.content_markdown}
+          </ReactMarkdown>
         </div>
       </article>
     </div>

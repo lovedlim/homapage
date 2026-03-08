@@ -1,6 +1,7 @@
 -- 서울소방 GPT 지식 아카이브 Supabase 스키마
 
 create type public.knowledge_category as enum (
+  'AI_UTIL',     -- AI 활용
   'FIELD',       -- 현장활동
   'EQUIPMENT',   -- 장비관리
   'PREVENTION',  -- 예방정보
@@ -17,6 +18,7 @@ create table if not exists public.knowledge_posts (
   summary text not null,
   content_markdown text not null,
   thumbnail_url text,
+  image_urls jsonb,
   author_display_name text,
   view_count integer not null default 0,
   created_at timestamptz not null default now(),
@@ -37,7 +39,8 @@ create table if not exists public.post_images (
   created_at timestamptz not null default now()
 );
 
--- Storage 버킷: post-images (Supabase 대시보드에서 생성)
+-- Storage 버킷: post-images (대시보드에서 생성, Public 설정 권장)
+-- 마이그레이션: storage_post_images_policies.sql 실행
 
 -- RLS 설정
 alter table public.knowledge_posts enable row level security;
@@ -65,12 +68,14 @@ create policy "Anyone can insert post images"
   for insert
   with check (true);
 
--- 업데이트/삭제는 향후 관리자 역할에만 허용 (지금은 차단)
-create policy "No one updates posts yet"
+-- 누구나 수정 가능 (기여용)
+create policy "Anyone can update posts"
   on public.knowledge_posts
   for update
-  using (false)
-  with check (false);
+  using (true)
+  with check (true);
+
+-- 삭제는 향후 관리자 역할에만 허용 (지금은 차단)
 
 create policy "No one deletes posts yet"
   on public.knowledge_posts
