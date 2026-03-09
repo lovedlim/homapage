@@ -26,7 +26,7 @@ export function LinkEmbed({ url, title, className = '' }: LinkEmbedProps) {
         className="h-full w-full"
         allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
         allowFullScreen
-        sandbox={info.type === 'iframe' ? 'allow-scripts allow-same-origin allow-popups' : undefined}
+        sandbox={info.type === 'iframe' ? 'allow-scripts allow-popups allow-forms' : undefined}
       />
     </div>
   )

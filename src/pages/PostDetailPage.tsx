@@ -155,9 +155,21 @@ export function PostDetailPage() {
         </p>
       </div>
 
-      {/* 링크 임베드 */}
+      {/* 링크 임베드 - 자기 사이트·이미지 URL 제외 (중복 표시 및 CORS 방지) */}
       {(() => {
-        const urls = extractUrlsFromMarkdown(post.content_markdown)
+        const allUrls = extractUrlsFromMarkdown(post.content_markdown)
+        const imageUrlSet = new Set(post.image_urls ?? [])
+        const imageExts = /\.(jpg|jpeg|png|gif|webp|svg)(\?|$)/i
+        const urls = allUrls.filter((url) => {
+          try {
+            if (new URL(url).origin === window.location.origin) return false
+            if (imageUrlSet.has(url)) return false
+            if (imageExts.test(url)) return false
+            return true
+          } catch {
+            return true
+          }
+        })
         return urls.length > 0 ? <LinkEmbeds urls={urls} className="mt-5" /> : null
       })()}
 
@@ -173,10 +185,15 @@ export function PostDetailPage() {
                   {children}
                 </a>
               ),
-              img: ({ src, alt, ...props }) => (
-                <img src={src} alt={alt ?? ''} {...props}
-                  className="max-w-full h-auto object-contain" style={{ display: 'block' }} />
-              ),
+              img: ({ src, alt, ...props }) => {
+                if (!src?.trim()) return null
+                const inImageUrls = post.image_urls?.includes(src)
+                if (inImageUrls) return null
+                return (
+                  <img src={src} alt={alt ?? ''} {...props}
+                    className="max-w-full h-auto object-contain" style={{ display: 'block' }} />
+                )
+              },
             }}
           >
             {post.content_markdown}

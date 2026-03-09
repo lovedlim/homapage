@@ -314,12 +314,22 @@ export function HomePage() {
                   tabIndex={0}
                   onClick={handleClick}
                   onKeyDown={(e) => e.key === 'Enter' && handleClick()}
-                  className="group flex cursor-pointer flex-col rounded-2xl p-5 transition-all duration-200 glass-hover"
+                  className="group flex cursor-pointer flex-col rounded-2xl overflow-hidden transition-all duration-200 glass-hover"
                   style={{
                     background: 'var(--color-card)',
                     border: '1px solid var(--color-border)',
                   }}
                 >
+                  {(post.thumbnail_url || (post.image_urls && post.image_urls[0])) && (
+                    <div className="aspect-video w-full shrink-0 overflow-hidden" style={{ background: 'rgba(0,0,0,0.2)' }}>
+                      <img
+                        src={post.thumbnail_url ?? post.image_urls?.[0]}
+                        alt=""
+                        className="h-full w-full object-cover transition-transform duration-200 group-hover:scale-105"
+                      />
+                    </div>
+                  )}
+                  <div className="flex flex-1 flex-col p-5">
                   <div className="flex items-center justify-between">
                     <span className="rounded-md px-2 py-0.5 text-xs font-semibold"
                       style={{ background: `${cat?.color ?? '#dc2626'}18`, color: cat?.color ?? '#dc2626' }}>
@@ -380,6 +390,7 @@ export function HomePage() {
                       자세히 보기
                       <ArrowRight className="h-3 w-3" />
                     </span>
+                  </div>
                   </div>
                 </div>
               )

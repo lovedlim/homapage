@@ -4,8 +4,8 @@
 export function extractUrlsFromMarkdown(contentMarkdown: string | null | undefined): string[] {
   if (!contentMarkdown?.trim()) return []
   const urls: string[] = []
-  // [text](url) 형식
-  const markdownLinks = contentMarkdown.matchAll(/\[([^\]]*)\]\((https?:\/\/[^)\s]+)\)/g)
+  // [text](url) 형식 (이미지 ![alt](url) 제외 - 상세 페이지에서 중복 표시 방지)
+  const markdownLinks = contentMarkdown.matchAll(/(?<!!)\[([^\]]*)\]\((https?:\/\/[^)\s]+)\)/g)
   for (const m of markdownLinks) urls.push(m[2])
   // 플레인 URL (lookbehind 미사용 - 구형 브라우저 호환)
   const plainUrls = contentMarkdown.match(/(https?:\/\/[^\s<>[\]()]+)/g)
